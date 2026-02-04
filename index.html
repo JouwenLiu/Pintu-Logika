@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tebak Pintu Logika</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background-color: #0f172a;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(56, 189, 248, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(139, 92, 246, 0.15) 0px, transparent 50%);
+            color: #e2e8f0;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Glassmorphism Panel */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.5);
+        }
+
+        /* 3D Door Animation Container */
+        .door-container {
+            perspective: 1000px;
+            cursor: pointer;
+        }
+
+        .door-inner {
+            position: relative;
+            width: 100%;
+            height: 160px; /* Base height */
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            transform-style: preserve-3d;
+            transform-origin: left;
+        }
+
+        /* Door States */
+        .door-container:hover .door-inner:not(.opened) {
+            transform: rotateY(-15deg);
+        }
+
+        .door-container.correct .door-inner {
+            transform: rotateY(-100deg);
+        }
+
+        .door-container.wrong .door-inner {
+            animation: shake 0.5s;
+        }
+
+        /* Door Faces */
+        .door-front, .door-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
+        }
+
+        .door-front {
+            background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+            border: 2px solid #475569;
+            z-index: 2;
+        }
+
+        /* Door Details */
+        .door-knob {
+            position: absolute;
+            right: 15px;
+            top: 50%;
+            width: 12px;
+            height: 12px;
+            background: #cbd5e1;
+            border-radius: 50%;
+            box-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+
+        /* Content behind the door */
+        .door-behind {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+            z-index: 1;
+        }
+
+        /* Responsive Adjustments */
+        @media (min-width: 768px) {
+            .door-inner { height: 220px; }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        @keyframes glow {
+            0%, 100% { box-shadow: 0 0 15px rgba(56, 189, 248, 0.2); }
+            50% { box-shadow: 0 0 25px rgba(56, 189, 248, 0.5); }
+        }
+
+        .animate-glow {
+            animation: glow 2s infinite;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center p-4">
+
+    <main class="w-full max-w-2xl relative z-10">
+        
+        <!-- HEADER: Progress & Score -->
+        <header class="flex justify-between items-center mb-6 px-2">
+            <div class="flex items-center gap-3">
+                <div class="h-10 w-10 rounded-lg bg-blue-900/50 flex items-center justify-center border border-blue-500/30">
+                    <i class="fa-solid fa-brain text-blue-400"></i>
+                </div>
+                <div>
+                    <p class="text-[10px] text-gray-400 uppercase tracking-widest">Logic Level</p>
+                    <p id="level-display" class="font-bold text-xl leading-none">1</p>
+                </div>
+            </div>
+            
+            <div class="text-right">
+                <p class="text-[10px] text-gray-400 uppercase tracking-widest">Score</p>
+                <div class="flex items-center gap-2 justify-end">
+                    <i class="fa-solid fa-star text-yellow-500 text-xs"></i>
+                    <span id="score-display" class="font-bold text-xl leading-none text-yellow-400">0</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- PROGRESS BAR -->
+        <div class="h-1.5 w-full bg-slate-800 rounded-full mb-8 overflow-hidden">
+            <div id="progress-bar" class="h-full bg-gradient-to-r from-blue-500 to-cyan-400 w-0 transition-all duration-500"></div>
+        </div>
+
+        <!-- 1. START SCREEN -->
+        <section id="start-screen" class="glass-panel rounded-2xl p-8 text-center animate-fade-in relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-blue-500 to-transparent opacity-50"></div>
+            
+            <div class="mb-6 inline-block relative">
+                <div class="absolute inset-0 bg-blue-500 blur-2xl opacity-20"></div>
+                <i class="fa-solid fa-door-open text-6xl text-blue-400 relative z-10"></i>
+            </div>
+            
+            <h1 class="text-4xl md:text-5xl font-bold mb-4 tracking-tight">
+                LOGIC <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-cyan-300">GATES</span>
+            </h1>
+            <p class="text-slate-400 mb-8 max-w-md mx-auto">
+                Di depanmu ada 3 pintu. Hanya satu yang aman atau memegang jawaban yang benar. Gunakan logikamu untuk bertahan hidup.
+            </p>
+            
+            <button onclick="logicGame.start()" class="group relative px-8 py-4 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg transition-all overflow-hidden">
+                <span class="relative z-10">MASUK RUANGAN <i class="fa-solid fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i></span>
+                <div class="absolute inset-0 bg-gradient-to-r from-cyan-500 to-blue-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+            </button>
+        </section>
+
+        <!-- 2. GAME SCREEN -->
+        <section id="game-screen" class="hidden">
+            
+            <!-- RIDDLE CARD -->
+            <div class="glass-panel rounded-2xl p-6 mb-8 text-center border-t border-slate-700 relative">
+                <div class="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-slate-900 px-4 py-1 rounded-full border border-slate-700 text-xs text-blue-400 font-bold uppercase tracking-wider">
+                    Clue / Petunjuk
+                </div>
+                <p id="riddle-text" class="text-lg md:text-xl font-medium mt-2 leading-relaxed text-slate-200">
+                    <!-- Text inserted via JS -->
+                </p>
+            </div>
+
+            <!-- DOORS CONTAINER -->
+            <div id="doors-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Doors inserted via JS -->
+            </div>
+
+        </section>
+
+        <!-- 3. RESULT SCREEN -->
+        <section id="result-screen" class="glass-panel rounded-2xl p-8 text-center hidden">
+            <div class="mb-6">
+                <div class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-slate-800 border-2 border-slate-700 mb-4 shadow-lg shadow-black/50">
+                    <i id="result-icon" class="fa-solid fa-key text-3xl text-yellow-400"></i>
+                </div>
+                <h2 id="result-title" class="text-3xl font-bold mb-2">Pintu Terbuka!</h2>
+                <p id="result-msg" class="text-slate-400">Logika kamu tajam.</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 mb-8 max-w-xs mx-auto">
+                <div class="bg-slate-800/50 p-4 rounded-xl border border-slate-700">
+                    <span class="block text-xs text-slate-500 mb-1">Total Skor</span>
+                    <span id="final-score" class="block text-2xl font-bold text-white">0</span>
+                </div>
+                <div class="bg-slate-800/50 p-4 rounded-xl border border-slate-700">
+                    <span class="block text-xs text-slate-500 mb-1">Benar</span>
+                    <span id="final-correct" class="block text-2xl font-bold text-green-400">0</span>
+                </div>
+            </div>
+
+            <button onclick="logicGame.start()" class="w-full py-3 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold transition-all border border-slate-600">
+                Main Lagi
+            </button>
+        </section>
+
+    </main>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="fixed top-6 left-1/2 transform -translate-x-1/2 bg-slate-800 text-white px-6 py-3 rounded-lg shadow-2xl border border-slate-700 opacity-0 transition-all duration-300 pointer-events-none z-50 flex items-center gap-3 translate-y-[-20px]">
+        <div id="toast-icon-bg" class="w-6 h-6 rounded-full bg-green-500/20 flex items-center justify-center">
+            <i id="toast-icon" class="fa-solid fa-check text-xs text-green-400"></i>
+        </div>
+        <span id="toast-msg" class="text-sm font-medium">Benar!</span>
+    </div>
+
+    <script>
+        /**
+         * LOGIC RIDDLES DATABASE
+         * Format: 
+         * question: The riddle text
+         * doors: Array of 3 objects { text: "Label on door", isCorrect: boolean, feedback: "Explanation" }
+         */
+        const levels = [
+            {
+                id: 1,
+                question: "Ada tiga pintu di depanmu. Pintu 1 menyembunyikan api neraka. Pintu 2 berisi pembunuh bayaran yang bersenjata. Pintu 3 berisi singa yang belum makan selama 3 tahun. Pintu mana yang paling aman?",
+                doors: [
+                    { text: "Pintu 1 (Api)", isCorrect: false, feedback: "Kamu terbakar!" },
+                    { text: "Pintu 2 (Pembunuh)", isCorrect: false, feedback: "Dor! Kamu tertembak." },
+                    { text: "Pintu 3 (Singa)", isCorrect: true, feedback: "Benar! Singa yang tak makan 3 tahun pasti sudah mati." }
+                ]
+            },
+            {
+                id: 2,
+                question: "Aku punya kota, tapi tak ada rumah. Aku punya gunung, tapi tak ada pohon. Aku punya air, tapi tak ada ikan. Apakah aku?",
+                doors: [
+                    { text: "Peta", isCorrect: true, feedback: "Tepat! Peta menggambarkan semua itu tanpa fisik." },
+                    { text: "Mimpi", isCorrect: false, feedback: "Mimpi bisa punya segalanya." },
+                    { text: "Lukisan", isCorrect: false, feedback: "Lukisan bisa saja punya pohon." }
+                ]
+            },
+            {
+                id: 3,
+                question: "Seorang pria terjebak di ruangan dengan dua pintu keluar. Satu pintu dijaga oleh penjaga yang selalu jujur, satu lagi oleh penjaga yang selalu bohong. Kamu hanya boleh bertanya satu pertanyaan pada salah satu penjaga untuk menemukan jalan keluar. Apa yang kamu tanyakan?",
+                doors: [
+                    { text: "'Mana jalan keluar?'", isCorrect: false, feedback: "Penjaga pembohong akan menyesatkanmu." },
+                    { text: "'Apa kata temanmu jika kutanya jalan keluar?'", isCorrect: true, feedback: "Cerdas! Keduanya akan menunjuk pintu yang SALAH, jadi kamu pilih pintu sebaliknya." },
+                    { text: "'Apakah kamu bohong?'", isCorrect: false, feedback: "Itu tidak membantumu menemukan jalan keluar." }
+                ]
+            },
+            {
+                id: 4,
+                question: "Semakin banyak yang kau ambil, semakin banyak yang kau tinggalkan di belakang. Apa itu?",
+                doors: [
+                    { text: "Uang", isCorrect: false, feedback: "Salah." },
+                    { text: "Jejak Kaki", isCorrect: true, feedback: "Benar! Jejak tertinggal saat kamu melangkah." },
+                    { text: "Waktu", isCorrect: false, feedback: "Waktu tidak bisa diambil." }
+                ]
+            },
+            {
+                id: 5,
+                question: "Pecahkan pola ini: 2, 4, 8, 16, ... Pintu mana selanjutnya?",
+                doors: [
+                    { text: "24", isCorrect: false, feedback: "Bukan kelipatan 8." },
+                    { text: "30", isCorrect: false, feedback: "Kurang tepat." },
+                    { text: "32", isCorrect: true, feedback: "Benar! Pola dikali 2 (Powers of 2)." }
+                ]
+            }
+        ];
+
+        const logicGame = {
+            currentLevelIndex: 0,
+            score: 0,
+            isProcessing: false, // Prevent multi-click
+            
+            elements: {
+                startScreen: document.getElementById('start-screen'),
+                gameScreen: document.getElementById('game-screen'),
+                resultScreen: document.getElementById('result-screen'),
+                riddleText: document.getElementById('riddle-text'),
+                doorsGrid: document.getElementById('doors-grid'),
+                levelDisplay: document.getElementById('level-display'),
+                scoreDisplay: document.getElementById('score-display'),
+                progressBar: document.getElementById('progress-bar'),
+                finalScore: document.getElementById('final-score'),
+                finalCorrect: document.getElementById('final-correct'),
+                resultTitle: document.getElementById('result-title'),
+                resultMsg: document.getElementById('result-msg')
+            },
+
+            start: function() {
+                this.currentLevelIndex = 0;
+                this.score = 0;
+                this.updateUI();
+                
+                this.elements.startScreen.classList.add('hidden');
+                this.elements.resultScreen.classList.add('hidden');
+                this.elements.gameScreen.classList.remove('hidden');
+                this.elements.gameScreen.classList.add('animate-fade-in');
+
+                this.loadLevel();
+            },
+
+            loadLevel: function() {
+                this.isProcessing = false;
+                const levelData = levels[this.currentLevelIndex];
+                
+                // Update Progress UI
+                this.elements.levelDisplay.innerText = this.currentLevelIndex + 1;
+                this.elements.riddleText.innerText = levelData.question;
+                
+                const progressPct = ((this.currentLevelIndex) / levels.length) * 100;
+                this.elements.progressBar.style.width = `${progressPct}%`;
+
+                // Generate Doors
+                this.elements.doorsGrid.innerHTML = '';
+                
+                // Shuffle doors for randomness
+                const shuffledDoors = [...levelData.doors].sort(() => Math.random() - 0.5);
+
+                shuffledDoors.forEach((door, index) => {
+                    const doorEl = document.createElement('div');
+                    doorEl.className = 'door-container group';
+                    doorEl.innerHTML = `
+                        <div class="door-behind">
+                            <!-- Icon will be inserted dynamically based on result -->
+                            <i class="fa-solid fa-question text-3xl text-slate-600"></i>
+                        </div>
+                        <div class="door-inner">
+                            <div class="door-front flex-col p-4 text-center">
+                                <span class="text-4xl text-slate-400 mb-2 font-light opacity-50">${index + 1}</span>
+                                <div class="text-lg font-bold text-slate-200 leading-tight">${door.text}</div>
+                                <div class="door-knob"></div>
+                            </div>
+                        </div>
+                    `;
+                    
+                    doorEl.onclick = () => this.checkAnswer(doorEl, door);
+                    this.elements.doorsGrid.appendChild(doorEl);
+                });
+            },
+
+            checkAnswer: function(element, doorData) {
+                if (this.isProcessing) return;
+                this.isProcessing = true;
+
+                const doorInner = element.querySelector('.door-inner');
+                const doorBehind = element.querySelector('.door-behind');
+                
+                // Animate Open
+                if (doorData.isCorrect) {
+                    element.classList.add('correct');
+                    doorBehind.innerHTML = `<i class="fa-solid fa-check-circle text-5xl text-green-500 drop-shadow-[0_0_10px_rgba(34,197,94,0.5)]"></i>`;
+                    this.score += 100;
+                    this.showToast("Jawaban Benar!", "success");
+                } else {
+                    element.classList.add('wrong'); // Shake animation
+                    // Delay adding 'correct' class (open door) for wrong answers slightly so they see the shake first? 
+                    // Or just open it to reveal "Danger". Let's open it red.
+                    // Actually, let's keep it simple: Shake then open.
+                    
+                    setTimeout(() => {
+                        element.classList.add('correct'); // Re-using rotation class but styling content differently
+                        doorInner.style.transform = "rotateY(-100deg)"; // Force open
+                        doorBehind.innerHTML = `<i class="fa-solid fa-skull text-5xl text-red-500 drop-shadow-[0_0_10px_rgba(239,68,68,0.5)]"></i>`;
+                    }, 400);
+
+                    this.showToast("Salah! " + doorData.feedback, "error");
+                }
+
+                this.elements.scoreDisplay.innerText = this.score;
+
+                // Wait before next level
+                setTimeout(() => {
+                    this.nextLevel();
+                }, 2000);
+            },
+
+            nextLevel: function() {
+                this.currentLevelIndex++;
+                if (this.currentLevelIndex < levels.length) {
+                    this.loadLevel();
+                } else {
+                    this.endGame();
+                }
+            },
+
+            endGame: function() {
+                this.elements.progressBar.style.width = `100%`;
+                
+                setTimeout(() => {
+                    this.elements.gameScreen.classList.add('hidden');
+                    this.elements.resultScreen.classList.remove('hidden');
+                    this.elements.resultScreen.classList.add('animate-fade-in');
+
+                    this.elements.finalScore.innerText = this.score;
+                    this.elements.finalCorrect.innerText = `${this.score / 100}/${levels.length}`;
+
+                    if (this.score === levels.length * 100) {
+                        this.elements.resultTitle.innerText = "Master Logika!";
+                        this.elements.resultMsg.innerText = "Tidak ada pintu yang bisa menahannmu.";
+                    } else if (this.score > (levels.length * 100) / 2) {
+                        this.elements.resultTitle.innerText = "Cukup Bagus!";
+                        this.elements.resultMsg.innerText = "Sebagian besar teka-teki terpecahkan.";
+                    } else {
+                        this.elements.resultTitle.innerText = "Terjebak!";
+                        this.elements.resultMsg.innerText = "Banyak pintu yang salah kau buka.";
+                    }
+                }, 500);
+            },
+
+            updateUI: function() {
+                this.elements.scoreDisplay.innerText = this.score;
+            },
+
+            showToast: function(message, type) {
+                const toast = document.getElementById('toast');
+                const msgEl = document.getElementById('toast-msg');
+                const iconEl = document.getElementById('toast-icon');
+                const iconBg = document.getElementById('toast-icon-bg');
+
+                msgEl.innerText = message;
+                toast.classList.remove('opacity-0', 'translate-y-[-20px]');
+                
+                if (type === 'success') {
+                    toast.classList.add('border-green-500/30');
+                    toast.classList.remove('border-red-500/30');
+                    iconEl.className = "fa-solid fa-check text-xs text-green-400";
+                    iconBg.className = "w-6 h-6 rounded-full bg-green-500/20 flex items-center justify-center";
+                } else {
+                    toast.classList.add('border-red-500/30');
+                    toast.classList.remove('border-green-500/30');
+                    iconEl.className = "fa-solid fa-xmark text-xs text-red-400";
+                    iconBg.className = "w-6 h-6 rounded-full bg-red-500/20 flex items-center justify-center";
+                }
+
+                setTimeout(() => {
+                    toast.classList.add('opacity-0', 'translate-y-[-20px]');
+                }, 3000);
+            }
+        };
+
+        // Init Styles for Fade In
+        const style = document.createElement('style');
+        style.innerHTML = `
+            @keyframes fadeIn {
+                from { opacity: 0; transform: scale(0.98); }
+                to { opacity: 1; transform: scale(1); }
+            }
+            .animate-fade-in {
+                animation: fadeIn 0.5s ease-out forwards;
+            }
+        `;
+        document.head.appendChild(style);
+
+    </script>
+</body>
+</html>
